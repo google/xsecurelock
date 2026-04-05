@@ -245,6 +245,10 @@ static int auth_sounds = 0;
 //! Whether to blink the cursor in the auth dialog.
 static int auth_cursor_blink = 1;
 
+//! Vertical position of the auth dialog as a percentage (0=top, 50=center,
+//! 100=bottom).
+static int auth_y_position = 50;
+
 //! Whether we only want a single auth window.
 static int single_auth_window = 0;
 
@@ -570,7 +574,7 @@ void CreateOrUpdatePerMonitorWindow(size_t i, const Monitor *monitor,
   int w = region_w;
   int h = region_h;
   int x = monitor->x + (monitor->width - w) / 2 + x_offset;
-  int y = monitor->y + (monitor->height - h) / 2 + y_offset;
+  int y = monitor->y + (monitor->height - h) * auth_y_position / 100 + y_offset;
   // Clip to monitor.
   if (x < 0) {
     w += x;
@@ -1306,8 +1310,14 @@ int Prompt(const char *msg, char **response, int echo) {
           BumpDisplayMarker(priv.pwlen, &priv.displaymarker,
                             &priv.last_keystroke);
           break;
-        case 0:       // Shouldn't happen.
         case '\033':  // Escape.
+          // Clear the input line (like Ctrl-U). User can still press ESC
+          // again or wait for timeout to cancel the prompt entirely.
+          priv.pwlen = 0;
+          BumpDisplayMarker(priv.pwlen, &priv.displaymarker,
+                            &priv.last_keystroke);
+          break;
+        case 0:  // Shouldn't happen.
           done = 1;
           break;
         case '\r':  // Return.
@@ -1614,6 +1624,9 @@ int main(int argc_local, char **argv_local) {
   auth_sounds = GetIntSetting("XSECURELOCK_AUTH_SOUNDS", 0);
   single_auth_window = GetIntSetting("XSECURELOCK_SINGLE_AUTH_WINDOW", 0);
   auth_cursor_blink = GetIntSetting("XSECURELOCK_AUTH_CURSOR_BLINK", 1);
+  auth_y_position = GetIntSetting("XSECURELOCK_AUTH_Y_POSITION", 50);
+  if (auth_y_position < 0) auth_y_position = 0;
+  if (auth_y_position > 100) auth_y_position = 100;
 #ifdef HAVE_XKB_EXT
   show_keyboard_layout =
       GetIntSetting("XSECURELOCK_SHOW_KEYBOARD_LAYOUT", 1);
